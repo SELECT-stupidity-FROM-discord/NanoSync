@@ -210,3 +210,8 @@ func TestKeysCanBeValidatedWhileOthersAreStoredAndDeleted(t *testing.T) {
 		t.Error("untouched key rejected after other keys came and went")
 	}
 }
+
+func (f *fakeAPIRepo) GetLimits(context.Context, string) (domain.KeyLimits, error) {
+	return domain.KeyLimits{}, nil
+}
+func (f *fakeAPIRepo) SetLimits(context.Context, string, domain.KeyLimits) error { return nil }

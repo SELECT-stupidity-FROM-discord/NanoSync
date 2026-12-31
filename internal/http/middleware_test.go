@@ -184,3 +184,8 @@ func TestServer_IsSessionAuthenticated(t *testing.T) {
 		})
 	}
 }
+
+func (m *mockAPIKeyService) GetLimits(context.Context, string) (domain.KeyLimits, error) {
+	return domain.KeyLimits{}, nil
+}
+func (m *mockAPIKeyService) SetLimits(context.Context, string, domain.KeyLimits) error { return nil }

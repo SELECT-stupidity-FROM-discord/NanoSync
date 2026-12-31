@@ -71,3 +71,24 @@ func TestQuota(t *testing.T) {
 		t.Errorf("over quota upload = %v, want ErrQuotaExceeded", err)
 	}
 }
+
+func TestSetAndGetLimits(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	insertTestAPIKey(t, db, "a")
+	repo := NewAPIRepo(logger.Mock(), db)
+	limit, quota := 4, int64(100)
+
+	for range 2 {
+		if err := repo.SetLimits(ctx, "a", domain.KeyLimits{HistoryLimit: &limit, QuotaBytes: &quota}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := repo.GetLimits(ctx, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.HistoryLimit == nil || *got.HistoryLimit != 4 || got.QuotaBytes == nil || *got.QuotaBytes != 100 || got.UsedBytes != 0 {
+		t.Errorf("limits = %+v", got)
+	}
+}

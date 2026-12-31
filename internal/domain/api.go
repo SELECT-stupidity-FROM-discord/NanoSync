@@ -11,6 +11,8 @@ type APIRepo interface {
 	PurgeDeletedKeys(ctx context.Context) error
 	GetKeys(ctx context.Context) ([]APIKey, error)
 	Get(ctx context.Context, key string) (*APIKey, error)
+	GetLimits(ctx context.Context, key string) (KeyLimits, error)
+	SetLimits(ctx context.Context, key string, limits KeyLimits) error
 }
 
 type APIKey struct {

@@ -57,3 +57,8 @@ func TestAPIKeyHandler_AFailedDeleteKeepsTheLiveSyncs(t *testing.T) {
 		t.Errorf("delete = %d forgetting %v, want 500 and nothing dropped", status, forgotten)
 	}
 }
+
+func (f *fakeKeyService) GetLimits(context.Context, string) (domain.KeyLimits, error) {
+	return domain.KeyLimits{}, nil
+}
+func (f *fakeKeyService) SetLimits(context.Context, string, domain.KeyLimits) error { return nil }

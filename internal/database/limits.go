@@ -99,3 +99,31 @@ func (t *syncStoreTx) QuotaGuard(ctx context.Context) (func(context.Context) err
 		return nil
 	}, nil
 }
+
+func (r *APIRepo) GetLimits(ctx context.Context, key string) (domain.KeyLimits, error) {
+	limits, err := keyLimits(ctx, r.db.handler, key)
+	if err != nil {
+		return limits, err
+	}
+	live, err := liveBytes(ctx, r.db.handler, key)
+	if err != nil {
+		return limits, err
+	}
+	err = r.db.handler.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM sync_data_history WHERE user_api_key = $1`, key).Scan(&limits.UsedBytes)
+	if err != nil {
+		return limits, errors.Wrap(err, "error measuring sync history")
+	}
+	limits.UsedBytes += live
+	return limits, nil
+}
+
+func (r *APIRepo) SetLimits(ctx context.Context, key string, limits domain.KeyLimits) error {
+	_, err := r.db.handler.ExecContext(ctx, `
+		INSERT INTO key_limit (user_api_key, history_limit, quota_bytes) VALUES ($1, $2, $3)
+		ON CONFLICT (user_api_key) DO UPDATE SET history_limit = EXCLUDED.history_limit, quota_bytes = EXCLUDED.quota_bytes`,
+		key, limits.HistoryLimit, limits.QuotaBytes)
+	if err != nil {
+		return errors.Wrap(err, "error saving key limits")
+	}
+	return nil
+}

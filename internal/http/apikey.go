@@ -16,6 +16,8 @@ type apikeyService interface {
 	Update(ctx context.Context, key *domain.APIKey) error
 	Delete(ctx context.Context, key string) error
 	ValidateAPIKey(ctx context.Context, token string) bool
+	GetLimits(ctx context.Context, key string) (domain.KeyLimits, error)
+	SetLimits(ctx context.Context, key string, limits domain.KeyLimits) error
 }
 
 type liveSyncs interface {
@@ -40,6 +42,45 @@ func (h apikeyHandler) Routes(r chi.Router) {
 	r.Get("/", h.list)
 	r.Post("/", h.store)
 	r.Delete("/{apikey}", h.delete)
+	r.Get("/{apikey}/limits", h.getLimits)
+	r.Put("/{apikey}/limits", h.setLimits)
+}
+
+func (h apikeyHandler) getLimits(w http.ResponseWriter, r *http.Request) {
+	key := chi.URLParam(r, "apikey")
+	if !h.service.ValidateAPIKey(r.Context(), key) {
+		h.encoder.StatusNotFound(r.Context(), w)
+		return
+	}
+
+	limits, err := h.service.GetLimits(r.Context(), key)
+	if err != nil {
+		h.encoder.StatusInternalError(w)
+		return
+	}
+
+	render.JSON(w, r, limits)
+}
+
+func (h apikeyHandler) setLimits(w http.ResponseWriter, r *http.Request) {
+	key := chi.URLParam(r, "apikey")
+	if !h.service.ValidateAPIKey(r.Context(), key) {
+		h.encoder.StatusNotFound(r.Context(), w)
+		return
+	}
+
+	var limits domain.KeyLimits
+	err := json.NewDecoder(r.Body).Decode(&limits)
+	if err != nil || (limits.HistoryLimit != nil && *limits.HistoryLimit < 0) || (limits.QuotaBytes != nil && *limits.QuotaBytes < 0) {
+		h.encoder.StatusResponse(r.Context(), w, map[string]string{"message": "history_limit and quota_bytes must be null or not negative"}, http.StatusBadRequest)
+		return
+	}
+
+	if err := h.service.SetLimits(r.Context(), key, limits); err != nil {
+		h.encoder.StatusInternalError(w)
+		return
+	}
+	h.encoder.NoContent(w)
 }
 
 func (h apikeyHandler) list(w http.ResponseWriter, r *http.Request) {

@@ -21,6 +21,8 @@ type Service interface {
 	Update(ctx context.Context, key *domain.APIKey) error
 	Delete(ctx context.Context, key string) error
 	ValidateAPIKey(ctx context.Context, token string) bool
+	GetLimits(ctx context.Context, key string) (domain.KeyLimits, error)
+	SetLimits(ctx context.Context, key string, limits domain.KeyLimits) error
 	PurgeDeletedKeys()
 	Close()
 }
@@ -76,6 +78,14 @@ func (s *service) List(ctx context.Context) ([]domain.APIKey, error) {
 	})
 
 	return list, nil
+}
+
+func (s *service) GetLimits(ctx context.Context, key string) (domain.KeyLimits, error) {
+	return s.repo.GetLimits(ctx, key)
+}
+
+func (s *service) SetLimits(ctx context.Context, key string, limits domain.KeyLimits) error {
+	return s.repo.SetLimits(ctx, key, limits)
 }
 
 func (s *service) Store(ctx context.Context, key *domain.APIKey) error {
