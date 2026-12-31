@@ -77,7 +77,7 @@ func (db *DB) openSQLite() error {
 		return err
 	}
 
-	return nil
+	return db.createKeyLimitTable()
 }
 
 func (db *DB) migrateSQLite() error {

@@ -166,6 +166,12 @@ type DeviceCursor struct {
 	Protocol string
 }
 
+type KeyLimits struct {
+	HistoryLimit *int   `json:"history_limit"`
+	QuotaBytes   *int64 `json:"quota_bytes"`
+	UsedBytes    int64  `json:"used_bytes"`
+}
+
 type SyncStoreTx interface {
 	SyncStoreReader
 	Apply(ctx context.Context, res *merge.Result, device string) (int64, int, error)

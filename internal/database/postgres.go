@@ -27,7 +27,7 @@ func (db *DB) openPostgres() error {
 		return errors.Wrap(err, "could not migrate postgres database")
 	}
 
-	return nil
+	return db.createKeyLimitTable()
 }
 
 func (db *DB) migratePostgres() error {

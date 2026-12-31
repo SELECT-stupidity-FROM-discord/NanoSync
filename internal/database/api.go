@@ -210,7 +210,7 @@ const (
 	purgeBatchPause = 50 * time.Millisecond
 )
 
-var apiKeyDependentTables = []string{"sync_item", "sync_state", "sync_data", "sync_data_history", "sync_device", "sync_status", "sync_log"}
+var apiKeyDependentTables = []string{"sync_item", "sync_state", "sync_data", "sync_data_history", "sync_device", "sync_status", "sync_log", "key_limit"}
 
 func (r *APIRepo) GetKeys(ctx context.Context) ([]domain.APIKey, error) {
 	queryBuilder := r.db.squirrel.

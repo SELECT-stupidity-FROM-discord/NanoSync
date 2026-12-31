@@ -167,11 +167,22 @@ func (r SyncRepo) upsertSyncData(ctx context.Context, tx *sql.Tx, apiKey string,
 }
 
 func (r SyncRepo) recordHistory(ctx context.Context, tx *sql.Tx, apiKey, etag string, data []byte) error {
-	if r.historyLimit <= 0 {
+	limits, err := keyLimits(ctx, tx, apiKey)
+	if err != nil {
+		return err
+	}
+	limit := r.historyLimitFor(limits)
+	if limit <= 0 {
+		if limits.HistoryLimit == nil {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_data_history WHERE user_api_key = $1`, apiKey); err != nil {
+			return errors.Wrap(err, "error clearing sync history")
+		}
 		return nil
 	}
 
-	_, err := r.db.squirrel.
+	_, err = r.db.squirrel.
 		Insert("sync_data_history").
 		Columns("user_api_key", "data_etag", "size", "created_at", "data").
 		Values(apiKey, etag, len(data), time.Now().UTC(), data).
@@ -185,12 +196,19 @@ func (r SyncRepo) recordHistory(ctx context.Context, tx *sql.Tx, apiKey, etag st
 		DELETE FROM sync_data_history
 		WHERE user_api_key = $1 AND id NOT IN (
 			SELECT id FROM sync_data_history WHERE user_api_key = $1 ORDER BY id DESC LIMIT $2
-		)`, apiKey, r.historyLimit)
+		)`, apiKey, limit)
 	if err != nil {
 		return errors.Wrap(err, "error pruning sync history")
 	}
 
 	return nil
+}
+
+func (r SyncRepo) historyLimitFor(limits domain.KeyLimits) int {
+	if limits.HistoryLimit != nil {
+		return *limits.HistoryLimit
+	}
+	return r.historyLimit
 }
 
 func (r SyncRepo) ListHistory(ctx context.Context, apiKey string) ([]domain.SyncHistoryEntry, error) {
@@ -453,7 +471,11 @@ func (r SyncRepo) GetStatus(ctx context.Context, apiKey string) (*domain.SyncSta
 		return nil, nil
 	}
 
-	st.HistoryLimit = r.historyLimit
+	limits, err := keyLimits(ctx, r.db.handler, apiKey)
+	if err != nil {
+		return nil, err
+	}
+	st.HistoryLimit = r.historyLimitFor(limits)
 	return &st, nil
 }
 
