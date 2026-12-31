@@ -13,6 +13,7 @@ import (
 
 var (
 	ErrNotFound          = errors.New("not found")
+	ErrQuotaExceeded     = errors.New("storage quota exceeded")
 	ErrInvalidDeviceName = errors.New("invalid device name")
 )
 
@@ -181,6 +182,7 @@ type SyncStoreTx interface {
 	MarkRawCurrent(ctx context.Context, seq int64) error
 	Clear(ctx context.Context) error
 	SetDeviceCursor(ctx context.Context, dc DeviceCursor) error
+	QuotaGuard(ctx context.Context) (func(context.Context) error, error)
 }
 
 type ItemRef struct {

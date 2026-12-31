@@ -134,6 +134,10 @@ func (h syncHandler) putContent(w http.ResponseWriter, r *http.Request) {
 			h.log.Debug().Err(err).Msg("upload abandoned: client left while queued")
 			return
 		}
+		if errors.Is(err, domain.ErrQuotaExceeded) {
+			h.quotaExceeded(w, r)
+			return
+		}
 		h.log.Error().Err(err).Msg("failed to store sync data")
 		h.encoder.StatusInternalError(w)
 		return
@@ -149,6 +153,10 @@ var errBodyTooLarge = errors.New("request body too large")
 
 func (h syncHandler) bodyTooLarge(w http.ResponseWriter, r *http.Request) {
 	h.encoder.StatusResponse(r.Context(), w, map[string]string{"message": errBodyTooLarge.Error()}, http.StatusRequestEntityTooLarge)
+}
+
+func (h syncHandler) quotaExceeded(w http.ResponseWriter, r *http.Request) {
+	h.encoder.StatusResponse(r.Context(), w, map[string]string{"message": domain.ErrQuotaExceeded.Error()}, http.StatusInsufficientStorage)
 }
 
 func (h syncHandler) readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {

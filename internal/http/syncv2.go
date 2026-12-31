@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SyncYomi/SyncYomi/internal/backup"
+	"github.com/SyncYomi/SyncYomi/internal/domain"
 	"github.com/SyncYomi/SyncYomi/internal/merge"
 	"github.com/SyncYomi/SyncYomi/internal/sync"
 	"github.com/go-chi/render"
@@ -210,6 +211,10 @@ func (h syncHandler) merge(w http.ResponseWriter, r *http.Request) {
 		BodyBytes:         received.n,
 	})
 	if err != nil {
+		if errors.Is(err, domain.ErrQuotaExceeded) {
+			h.quotaExceeded(w, r)
+			return
+		}
 		if errors.Is(err, sync.ErrMangaOutsidePart) {
 			bad("a manga in the body is outside the part declared in " + headerPart)
 			return

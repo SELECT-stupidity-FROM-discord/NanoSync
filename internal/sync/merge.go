@@ -285,6 +285,10 @@ func (s *service) prepareMerge(ctx context.Context, req MergeRequest, items []*m
 func (s *service) writeMerge(ctx context.Context, req MergeRequest, prepared *preparedMerge) (applied *merge.Result, changes domain.SyncChanges, storeMoved bool, err error) {
 	defer func() { prepared.view = nil }()
 	err = s.store.Tx(ctx, req.APIKey, func(tx domain.SyncStoreTx) error {
+		checkQuota, err := tx.QuotaGuard(ctx)
+		if err != nil {
+			return err
+		}
 		seqBefore := tx.Seq()
 		view := prepared.view
 		applied = prepared.res
@@ -303,7 +307,10 @@ func (s *service) writeMerge(ctx context.Context, req MergeRequest, prepared *pr
 		}
 		changes = s.countApplied(ctx, tx, view, applied, appliedTombstones)
 		storeMoved = newSeq != seqBefore
-		return tx.SetDeviceCursor(ctx, domain.DeviceCursor{Device: req.Device, Cursor: newSeq, Protocol: ProtocolV2})
+		if err := tx.SetDeviceCursor(ctx, domain.DeviceCursor{Device: req.Device, Cursor: newSeq, Protocol: ProtocolV2}); err != nil {
+			return err
+		}
+		return checkQuota(ctx)
 	})
 	if err != nil {
 		return applied, domain.SyncChanges{}, false, err
@@ -536,6 +543,10 @@ func (s *service) storeRaw(ctx context.Context, apiKey string, dev domain.Device
 
 	var etag string
 	err = s.store.Tx(ctx, apiKey, func(tx domain.SyncStoreTx) error {
+		checkQuota, err := tx.QuotaGuard(ctx)
+		if err != nil {
+			return err
+		}
 		if err := s.promoteLegacy(ctx, tx); err != nil {
 			return err
 		}
@@ -558,7 +569,10 @@ func (s *service) storeRaw(ctx context.Context, apiKey string, dev domain.Device
 		if device.ID == "" {
 			device.ID = deviceLegacy
 		}
-		return tx.SetDeviceCursor(ctx, domain.DeviceCursor{Device: device, Cursor: tx.Seq(), Protocol: ProtocolV1})
+		if err := tx.SetDeviceCursor(ctx, domain.DeviceCursor{Device: device, Cursor: tx.Seq(), Protocol: ProtocolV1}); err != nil {
+			return err
+		}
+		return checkQuota(ctx)
 	})
 	return etag, err
 }

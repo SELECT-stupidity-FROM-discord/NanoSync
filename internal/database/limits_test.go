@@ -2,8 +2,11 @@ package database
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/SyncYomi/SyncYomi/internal/domain"
+	"github.com/SyncYomi/SyncYomi/internal/logger"
 	"github.com/rs/zerolog"
 )
 
@@ -26,5 +29,45 @@ func TestHistoryLimitPerKey(t *testing.T) {
 
 	if a, b := countRows(t, db, "sync_data_history", "a"), countRows(t, db, "sync_data_history", "b"); a != 1 || b != 3 {
 		t.Errorf("history = %d and %d, want 1 and 3", a, b)
+	}
+}
+
+func TestQuota(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	insertTestAPIKey(t, db, "a")
+	if _, err := db.handler.Exec(`INSERT INTO key_limit (user_api_key, quota_bytes) VALUES ('a', 25)`); err != nil {
+		t.Fatal(err)
+	}
+	store := NewSyncStore(logger.Mock(), db, 10)
+	upload := func(size int) error {
+		return store.Tx(ctx, "a", func(tx domain.SyncStoreTx) error {
+			check, err := tx.QuotaGuard(ctx)
+			if err != nil {
+				return err
+			}
+			if err := tx.SetRawBlob(ctx, make([]byte, size), "etag", 0, true); err != nil {
+				return err
+			}
+			return check(ctx)
+		})
+	}
+
+	for range 4 {
+		if err := upload(5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := countRows(t, db, "sync_data_history", "a"); n != 4 {
+		t.Errorf("history = %d, want 4", n)
+	}
+	if err := upload(10); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, db, "sync_data_history", "a"); n != 2 {
+		t.Errorf("history after trim = %d, want 2", n)
+	}
+	if err := upload(30); !errors.Is(err, domain.ErrQuotaExceeded) {
+		t.Errorf("over quota upload = %v, want ErrQuotaExceeded", err)
 	}
 }

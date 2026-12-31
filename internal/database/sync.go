@@ -201,6 +201,9 @@ func (r SyncRepo) recordHistory(ctx context.Context, tx *sql.Tx, apiKey, etag st
 		return errors.Wrap(err, "error pruning sync history")
 	}
 
+	if limits.QuotaBytes != nil {
+		return trimHistory(ctx, tx, apiKey, *limits.QuotaBytes)
+	}
 	return nil
 }
 
